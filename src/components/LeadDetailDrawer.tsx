@@ -21,10 +21,13 @@ import {
   Trash2,
 } from "lucide-react";
 import type { LeadDTO, LeadStatusType, SalesRepDTO } from "@/types/lead";
+import type { LeadFormConfig } from "@/lib/lead-form-config";
+import { CustomFieldsInputs } from "@/components/CustomFieldsInputs";
 
 interface LeadDetailDrawerProps {
   lead: LeadDTO | null;
   reps: SalesRepDTO[];
+  formConfig?: LeadFormConfig | null;
   onClose: () => void;
   onLeadUpdated: () => void;
 }
@@ -40,6 +43,7 @@ const STATUS_STYLES: Record<LeadStatusType, string> = {
 export function LeadDetailDrawer({
   lead,
   reps,
+  formConfig,
   onClose,
   onLeadUpdated,
 }: LeadDetailDrawerProps) {
@@ -63,6 +67,7 @@ export function LeadDetailDrawer({
   const [editUtmMedium, setEditUtmMedium] = useState("");
   const [editUtmCampaign, setEditUtmCampaign] = useState("");
   const [editGclid, setEditGclid] = useState("");
+  const [editCustomFields, setEditCustomFields] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (lead) {
@@ -80,6 +85,7 @@ export function LeadDetailDrawer({
       setEditUtmMedium(lead.utm_medium || "");
       setEditUtmCampaign(lead.utm_campaign || "");
       setEditGclid(lead.gclid || "");
+      setEditCustomFields(lead.custom_fields || {});
     }
   }, [lead]);
 
@@ -108,6 +114,8 @@ export function LeadDetailDrawer({
           utm_medium: editUtmMedium || null,
           utm_campaign: editUtmCampaign || null,
           gclid: editGclid || null,
+          custom_fields:
+            Object.keys(editCustomFields).length > 0 ? editCustomFields : null,
         }),
       });
       const data = await res.json();
@@ -363,7 +371,6 @@ export function LeadDetailDrawer({
                   </label>
                   <input
                     type="email"
-                    required
                     value={editEmail}
                     onChange={(e) => setEditEmail(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
@@ -464,6 +471,19 @@ export function LeadDetailDrawer({
                   />
                 </div>
               </div>
+
+              {formConfig && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <CustomFieldsInputs
+                    fields={formConfig.custom_fields}
+                    values={editCustomFields}
+                    onChange={(key, val) =>
+                      setEditCustomFields((prev) => ({ ...prev, [key]: val }))
+                    }
+                    compact
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
@@ -566,6 +586,30 @@ export function LeadDetailDrawer({
               </div>
             </div>
           )}
+
+          {/* Custom Form Fields (if present) */}
+          {lead.custom_fields &&
+            Object.keys(lead.custom_fields).length > 0 &&
+            !editing && (
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Custom Lead Form Answers
+                </h3>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+                  {Object.entries(lead.custom_fields).map(([key, val]) => (
+                    <div
+                      key={key}
+                      className="rounded-lg bg-slate-50 p-2.5 border border-slate-100"
+                    >
+                      <p className="text-slate-400 capitalize">
+                        {key.replace(/_/g, " ")}
+                      </p>
+                      <p className="mt-0.5 font-semibold text-slate-800">{val}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
           {/* Notes Banner (if present) */}
           {lead.rep_notes && !editing && (

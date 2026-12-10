@@ -46,6 +46,7 @@ export interface LeadDTO {
   status: LeadStatusType;
   assigned_rep_id: string | null;
   rep_notes: string | null;
+  custom_fields: Record<string, string> | null;
   created_at: string;
   updated_at: string;
   assigned_rep: SalesRepDTO | null;

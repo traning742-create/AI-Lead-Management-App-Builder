@@ -30,6 +30,7 @@ model Lead {
   status          LeadStatus @default(NEW)
   assigned_rep_id String?
   rep_notes       String?    @db.Text
+  custom_fields   Json?
   created_at      DateTime   @default(now())
   updated_at      DateTime   @updatedAt
 
@@ -98,6 +99,7 @@ model QualificationSettings {
   voice_agent_id              String?
   voice_from_number           String?
   sip_trunk_provider          String   @default("exotel")
+  lead_form_config            Json?
   admin_password_hash         String?
   updated_at                  DateTime @updatedAt
 

@@ -14,7 +14,14 @@ import {
   Megaphone,
   Copy,
   ShieldCheck,
+  ClipboardList,
 } from "lucide-react";
+import {
+  DEFAULT_LEAD_FORM_CONFIG,
+  type CustomFieldType,
+  type CustomFormField,
+  type LeadFormConfig,
+} from "@/lib/lead-form-config";
 
 interface SettingsPayload {
   brand_name: string;
@@ -34,6 +41,7 @@ interface SettingsPayload {
   voice_agent_id: string;
   voice_from_number: string;
   sip_trunk_provider: "exotel" | "plivo" | "twilio" | "custom";
+  lead_form_config: LeadFormConfig;
 }
 
 export default function QualificationSettingsPage() {
@@ -55,6 +63,7 @@ export default function QualificationSettingsPage() {
     voice_agent_id: "",
     voice_from_number: "+918040000000",
     sip_trunk_provider: "exotel",
+    lead_form_config: DEFAULT_LEAD_FORM_CONFIG,
   });
 
   const [interestsText, setInterestsText] = useState("");
@@ -99,6 +108,7 @@ export default function QualificationSettingsPage() {
             voice_agent_id: s.voice_agent_id || "",
             voice_from_number: s.voice_from_number || "+918040000000",
             sip_trunk_provider: s.sip_trunk_provider || "exotel",
+            lead_form_config: s.lead_form_config || DEFAULT_LEAD_FORM_CONFIG,
           });
         }
       } catch {
@@ -130,6 +140,56 @@ export default function QualificationSettingsPage() {
       ...prev,
       qualifying_questions: prev.qualifying_questions.filter((_, i) => i !== index),
     }));
+  };
+
+  const updateFormConfig = <K extends keyof LeadFormConfig>(
+    key: K,
+    value: LeadFormConfig[K]
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      lead_form_config: {
+        ...prev.lead_form_config,
+        [key]: value,
+      },
+    }));
+  };
+
+  const addCustomField = () => {
+    const idx = form.lead_form_config.custom_fields.length + 1;
+    const newField: CustomFormField = {
+      id: `cf_${Date.now()}`,
+      key: `custom_field_${idx}`,
+      label: `Custom Field ${idx}`,
+      type: "text",
+      placeholder: "",
+      required: false,
+      enabled: true,
+      options: [],
+    };
+    updateFormConfig("custom_fields", [
+      ...form.lead_form_config.custom_fields,
+      newField,
+    ]);
+  };
+
+  const updateCustomField = (
+    id: string,
+    patch: Partial<CustomFormField>
+  ) => {
+    updateFormConfig(
+      "custom_fields",
+      form.lead_form_config.custom_fields.map((f) =>
+        f.id === id ? { ...f, ...patch } : f
+      )
+    );
+  };
+
+  const removeCustomField = (id: string) => {
+    updateFormConfig(
+      "custom_fields",
+      form.lead_form_config.custom_fields.filter((f) => f.id !== id)
+    );
   };
 
   const copyText = (text: string, label: string) => {
@@ -316,6 +376,323 @@ export default function QualificationSettingsPage() {
             onChange={(e) => setInterestsText(e.target.value)}
             className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800"
           />
+        </div>
+      </section>
+
+      {/* 1B. Lead Form Builder / Customizer */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-5 w-5 text-brand-600" />
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Lead Form Customizer (Public Landing + Sales Team Form)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Customize field labels, visibility, default country code, and extra custom fields.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={addCustomField}
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-50 border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Custom Field
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Form Card Title
+            </label>
+            <input
+              type="text"
+              value={form.lead_form_config.form_title}
+              onChange={(e) => updateFormConfig("form_title", e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Top Badge Text
+            </label>
+            <input
+              type="text"
+              value={form.lead_form_config.form_badge}
+              onChange={(e) => updateFormConfig("form_badge", e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Default Country Code
+            </label>
+            <input
+              type="text"
+              value={form.lead_form_config.default_country_code}
+              onChange={(e) =>
+                updateFormConfig("default_country_code", e.target.value)
+              }
+              placeholder="+91"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800"
+            />
+          </div>
+        </div>
+
+        {/* Standard Fields Config */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <span className="text-[11px] font-semibold uppercase text-slate-500">
+              Name Field (Always Required)
+            </span>
+            <input
+              type="text"
+              value={form.lead_form_config.name_label}
+              onChange={(e) => updateFormConfig("name_label", e.target.value)}
+              placeholder="Field Label"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={form.lead_form_config.name_placeholder}
+              onChange={(e) =>
+                updateFormConfig("name_placeholder", e.target.value)
+              }
+              placeholder="Placeholder"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <span className="text-[11px] font-semibold uppercase text-slate-500">
+              Phone Field (Always Required)
+            </span>
+            <input
+              type="text"
+              value={form.lead_form_config.phone_label}
+              onChange={(e) => updateFormConfig("phone_label", e.target.value)}
+              placeholder="Field Label"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={form.lead_form_config.phone_placeholder}
+              onChange={(e) =>
+                updateFormConfig("phone_placeholder", e.target.value)
+              }
+              placeholder="Placeholder"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase text-slate-500">
+                Email Field
+              </span>
+              <div className="flex items-center gap-3 text-[11px]">
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.lead_form_config.show_email}
+                    onChange={(e) =>
+                      updateFormConfig("show_email", e.target.checked)
+                    }
+                  />
+                  Show
+                </label>
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.lead_form_config.email_required}
+                    onChange={(e) =>
+                      updateFormConfig("email_required", e.target.checked)
+                    }
+                  />
+                  Required
+                </label>
+              </div>
+            </div>
+            <input
+              type="text"
+              value={form.lead_form_config.email_label}
+              onChange={(e) => updateFormConfig("email_label", e.target.value)}
+              placeholder="Email Label"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={form.lead_form_config.email_placeholder}
+              onChange={(e) =>
+                updateFormConfig("email_placeholder", e.target.value)
+              }
+              placeholder="Email Placeholder"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase text-slate-500">
+                Service Interest Field
+              </span>
+              <label className="flex items-center gap-1 text-[11px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.lead_form_config.show_interest}
+                  onChange={(e) =>
+                    updateFormConfig("show_interest", e.target.checked)
+                  }
+                />
+                Show
+              </label>
+            </div>
+            <input
+              type="text"
+              value={form.lead_form_config.interest_label}
+              onChange={(e) =>
+                updateFormConfig("interest_label", e.target.value)
+              }
+              placeholder="Interest Label"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={form.lead_form_config.consent_label}
+              onChange={(e) =>
+                updateFormConfig("consent_label", e.target.value)
+              }
+              placeholder="Consent Checkbox Text"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Custom / Extra Fields List */}
+        <div className="space-y-3 pt-2 border-t border-slate-100">
+          <p className="text-xs font-semibold text-slate-700">
+            Extra &amp; Custom Fields (Toggle on/off or add new fields)
+          </p>
+          {form.lead_form_config.custom_fields.map((field) => (
+            <div
+              key={field.id}
+              className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-4 text-xs">
+                  <label className="flex items-center gap-1.5 font-semibold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={field.enabled}
+                      onChange={(e) =>
+                        updateCustomField(field.id, {
+                          enabled: e.target.checked,
+                        })
+                      }
+                    />
+                    Enabled on Form
+                  </label>
+                  <label className="flex items-center gap-1.5 text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={field.required}
+                      onChange={(e) =>
+                        updateCustomField(field.id, {
+                          required: e.target.checked,
+                        })
+                      }
+                    />
+                    Required
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeCustomField(field.id)}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <input
+                  type="text"
+                  value={field.label}
+                  onChange={(e) => {
+                    const label = e.target.value;
+                    updateCustomField(field.id, {
+                      label,
+                      key: label
+                        .toLowerCase()
+                        .trim()
+                        .replace(/[^a-z0-9]+/g, "_"),
+                    });
+                  }}
+                  placeholder="Field Label"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <select
+                  value={field.type}
+                  onChange={(e) =>
+                    updateCustomField(field.id, {
+                      type: e.target.value as CustomFieldType,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="text">Text Input</option>
+                  <option value="number">Number</option>
+                  <option value="select">Dropdown (Select)</option>
+                  <option value="textarea">Long Text</option>
+                </select>
+                <input
+                  type="text"
+                  value={field.placeholder || ""}
+                  onChange={(e) =>
+                    updateCustomField(field.id, {
+                      placeholder: e.target.value,
+                    })
+                  }
+                  placeholder="Placeholder"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  value={field.key}
+                  onChange={(e) =>
+                    updateCustomField(field.id, {
+                      key: e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9_]/g, "_"),
+                    })
+                  }
+                  placeholder="field_key"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                />
+              </div>
+
+              {field.type === "select" && (
+                <input
+                  type="text"
+                  value={(field.options || []).join(", ")}
+                  onChange={(e) =>
+                    updateCustomField(field.id, {
+                      options: e.target.value
+                        .split(",")
+                        .map((o) => o.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="Dropdown options separated by commas (e.g. Option A, Option B, Option C)"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              )}
+            </div>
+          ))}
         </div>
       </section>
 

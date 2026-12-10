@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { LeadStatus } from "@prisma/client";
+import { z } from "zod";
+import { LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAdminSession } from "@/lib/auth";
+import { isValidE164Phone, normalizePhoneE164 } from "@/lib/phone";
+import { triggerOutboundAICall } from "@/lib/voice-ai";
 
 export async function GET(req: NextRequest) {
   try {
@@ -181,6 +184,129 @@ export async function GET(req: NextRequest) {
     console.error("[GET /api/leads] Error:", err);
     return NextResponse.json(
       { error: "Failed to fetch leads and metrics." },
+      { status: 500 }
+    );
+  }
+}
+
+const adminCreateLeadSchema = z.object({
+  name: z.string().trim().min(2, "Full name is required.").max(120),
+  phone: z
+    .string()
+    .trim()
+    .refine((val) => isValidE164Phone(val), {
+      message: "Enter a valid Indian (+91) or E.164 phone number.",
+    }),
+  email: z.string().trim().max(160).optional().nullable(),
+  interest: z.string().trim().max(200).optional().nullable(),
+  status: z.nativeEnum(LeadStatus).optional().default(LeadStatus.NEW),
+  assigned_rep_id: z.string().optional().nullable(),
+  rep_notes: z.string().max(2000).optional().nullable(),
+  custom_fields: z.record(z.string().max(500)).optional().nullable(),
+  trigger_ai_call: z.boolean().optional().default(false),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json(
+        { error: "Admin authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const parsed = adminCreateLeadSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid lead data." },
+        { status: 400 }
+      );
+    }
+
+    const d = parsed.data;
+    const rawEmail = (d.email || "").trim().toLowerCase();
+    if (rawEmail && !z.string().email().safeParse(rawEmail).success) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    const cleanCustom: Record<string, string> = {};
+    if (d.custom_fields) {
+      for (const [k, v] of Object.entries(d.custom_fields)) {
+        if (v && v.trim()) cleanCustom[k] = v.trim();
+      }
+    }
+
+    let lead = await prisma.lead.create({
+      data: {
+        name: d.name,
+        phone: normalizePhoneE164(d.phone),
+        email: rawEmail,
+        interest: (d.interest || "").trim() || "General Inquiry",
+        status: d.status,
+        assigned_rep_id: d.assigned_rep_id || null,
+        rep_notes: d.rep_notes || null,
+        custom_fields:
+          Object.keys(cleanCustom).length > 0
+            ? (cleanCustom as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
+        utm_source: "admin_manual",
+        consent_given: true,
+      },
+      include: {
+        assigned_rep: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone_whatsapp: true,
+            is_active: true,
+            last_assigned_at: true,
+            created_at: true,
+          },
+        },
+        call_logs: true,
+      },
+    });
+
+    if (d.trigger_ai_call) {
+      const callRes = await triggerOutboundAICall({
+        leadId: lead.id,
+        name: lead.name,
+        phone: lead.phone,
+        interest: lead.interest,
+      });
+      if (callRes.triggered) {
+        lead = await prisma.lead.update({
+          where: { id: lead.id },
+          data: { status: LeadStatus.CALLING },
+          include: {
+            assigned_rep: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone_whatsapp: true,
+                is_active: true,
+                last_assigned_at: true,
+                created_at: true,
+              },
+            },
+            call_logs: true,
+          },
+        });
+      }
+    }
+
+    return NextResponse.json({ lead }, { status: 201 });
+  } catch (err) {
+    console.error("[POST /api/leads] Error:", err);
+    return NextResponse.json(
+      { error: "Failed to create lead." },
       { status: 500 }
     );
   }

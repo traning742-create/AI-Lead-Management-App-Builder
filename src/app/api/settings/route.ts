@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSettings } from "@/lib/settings";
 import { getCurrentAdminSession, hashPassword } from "@/lib/auth";
+import { normalizeLeadFormConfig } from "@/lib/lead-form-config";
 
 const settingsSchema = z.object({
   brand_name: z.string().trim().min(2).max(100).optional(),
@@ -30,6 +32,7 @@ const settingsSchema = z.object({
     .enum(["exotel", "plivo", "twilio", "custom"])
     .optional()
     .default("exotel"),
+  lead_form_config: z.unknown().optional(),
   new_admin_password: z
     .string()
     .min(6, "New admin password must be at least 6 characters.")
@@ -94,6 +97,13 @@ export async function PUT(req: NextRequest) {
       voice_agent_id: d.voice_agent_id || "",
       voice_from_number: d.voice_from_number || "+918040000000",
       sip_trunk_provider: d.sip_trunk_provider,
+      lead_form_config: JSON.parse(
+        JSON.stringify(
+          d.lead_form_config !== undefined
+            ? normalizeLeadFormConfig(d.lead_form_config)
+            : current.lead_form_config
+        )
+      ),
     };
 
     if (d.new_admin_password && d.new_admin_password.trim().length >= 6) {
@@ -123,6 +133,7 @@ export async function PUT(req: NextRequest) {
           voice_agent_id: string;
           voice_from_number: string;
           sip_trunk_provider: string;
+          lead_form_config?: Prisma.InputJsonValue;
           admin_password_hash?: string;
         }),
       },

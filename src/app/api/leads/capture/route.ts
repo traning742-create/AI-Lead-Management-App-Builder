@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { LeadStatus } from "@prisma/client";
+import { LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isValidE164Phone, normalizePhoneE164 } from "@/lib/phone";
 import { triggerOutboundAICall } from "@/lib/voice-ai";
+import { getEffectiveSettings } from "@/lib/settings";
 
 const captureSchema = z.object({
   name: z.string().trim().min(2, "Full name is required (at least 2 characters).").max(120),
@@ -14,8 +15,9 @@ const captureSchema = z.object({
     .refine((val) => isValidE164Phone(val), {
       message: "Enter a valid 10-digit Indian mobile (+91) or E.164 phone number.",
     }),
-  email: z.string().trim().email("Please enter a valid email address.").max(160),
-  interest: z.string().trim().min(2, "Please select a service or product interest.").max(200),
+  email: z.string().trim().max(160).optional().nullable(),
+  interest: z.string().trim().max(200).optional().nullable(),
+  custom_fields: z.record(z.string().max(500)).optional().nullable(),
   gclid: z.string().trim().max(255).optional().nullable(),
   utm_source: z.string().trim().max(150).optional().nullable(),
   utm_medium: z.string().trim().max(150).optional().nullable(),
@@ -49,15 +51,58 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
+    const settings = await getEffectiveSettings();
+    const formCfg = settings.lead_form_config;
+
+    // Validate email according to customized form config
+    const rawEmail = (data.email || "").trim().toLowerCase();
+    if (formCfg.show_email && formCfg.email_required && !rawEmail) {
+      return NextResponse.json(
+        { error: `${formCfg.email_label} is required.` },
+        { status: 400 }
+      );
+    }
+    if (rawEmail && !z.string().email().safeParse(rawEmail).success) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    // Validate enabled required custom fields
+    const incomingCustom = data.custom_fields || {};
+    const sanitizedCustom: Record<string, string> = {};
+    for (const field of formCfg.custom_fields) {
+      if (!field.enabled) continue;
+      const val = (incomingCustom[field.key] || "").trim();
+      if (field.required && !val) {
+        return NextResponse.json(
+          { error: `${field.label} is required.` },
+          { status: 400 }
+        );
+      }
+      if (val) {
+        sanitizedCustom[field.key] = val;
+      }
+    }
+
     const normalizedPhone = normalizePhoneE164(data.phone);
+    const resolvedInterest =
+      (data.interest || "").trim() ||
+      settings.service_interests[0] ||
+      "General Inquiry";
 
     // 1. Save lead immediately with status NEW
     const lead = await prisma.lead.create({
       data: {
         name: data.name,
         phone: normalizedPhone,
-        email: data.email.toLowerCase(),
-        interest: data.interest,
+        email: rawEmail,
+        interest: resolvedInterest,
+        custom_fields:
+          Object.keys(sanitizedCustom).length > 0
+            ? (sanitizedCustom as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
         gclid: data.gclid || null,
         utm_source: data.utm_source || null,
         utm_medium: data.utm_medium || null,

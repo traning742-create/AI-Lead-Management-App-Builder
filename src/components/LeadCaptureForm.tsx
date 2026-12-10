@@ -12,6 +12,11 @@ import {
   ArrowRight,
   AlertCircle,
 } from "lucide-react";
+import { CustomFieldsInputs } from "@/components/CustomFieldsInputs";
+import {
+  DEFAULT_LEAD_FORM_CONFIG,
+  type LeadFormConfig,
+} from "@/lib/lead-form-config";
 
 const DEFAULT_INTERESTS = [
   "AI Voice Qualification & CRM Automation",
@@ -24,6 +29,7 @@ const DEFAULT_INTERESTS = [
 interface LeadCaptureFormProps {
   ctaText?: string;
   serviceInterests?: string[];
+  formConfig?: LeadFormConfig;
   googleAdsId?: string;
   googleAdsConversionLabel?: string;
 }
@@ -53,6 +59,7 @@ interface CaptureResponse {
 export function LeadCaptureForm({
   ctaText = "Get Instant AI Callback",
   serviceInterests = DEFAULT_INTERESTS,
+  formConfig = DEFAULT_LEAD_FORM_CONFIG,
   googleAdsId,
   googleAdsConversionLabel,
 }: LeadCaptureFormProps) {
@@ -64,6 +71,7 @@ export function LeadCaptureForm({
   const [phoneInput, setPhoneInput] = useState("");
   const [email, setEmail] = useState("");
   const [interest, setInterest] = useState(interestsList[0]);
+  const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false);
 
   // Google Ads & UTM attribution fields
@@ -77,15 +85,10 @@ export function LeadCaptureForm({
   const [submittedResult, setSubmittedResult] = useState<CaptureResponse | null>(null);
 
   useEffect(() => {
-    const paramGclid = searchParams.get("gclid") || "";
-    const paramSource = searchParams.get("utm_source") || "";
-    const paramMedium = searchParams.get("utm_medium") || "";
-    const paramCampaign = searchParams.get("utm_campaign") || "";
-
-    setGclid(paramGclid);
-    setUtmSource(paramSource);
-    setUtmMedium(paramMedium);
-    setUtmCampaign(paramCampaign);
+    setGclid(searchParams.get("gclid") || "");
+    setUtmSource(searchParams.get("utm_source") || "");
+    setUtmMedium(searchParams.get("utm_medium") || "");
+    setUtmCampaign(searchParams.get("utm_campaign") || "");
   }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,9 +101,10 @@ export function LeadCaptureForm({
     }
 
     const cleanedPhone = phoneInput.trim();
+    const prefix = formConfig.default_country_code || "+91";
     const formattedPhone = cleanedPhone.startsWith("+")
       ? cleanedPhone
-      : `+91${cleanedPhone.replace(/^0+/, "").replace(/\D/g, "")}`;
+      : `${prefix}${cleanedPhone.replace(/^0+/, "").replace(/\D/g, "")}`;
 
     setSubmitting(true);
     try {
@@ -110,8 +114,9 @@ export function LeadCaptureForm({
         body: JSON.stringify({
           name,
           phone: formattedPhone,
-          email,
-          interest,
+          email: formConfig.show_email ? email : "",
+          interest: formConfig.show_interest ? interest : interestsList[0],
+          custom_fields: customValues,
           gclid: gclid || null,
           utm_source: utmSource || null,
           utm_medium: utmMedium || null,
@@ -128,7 +133,6 @@ export function LeadCaptureForm({
 
       setSubmittedResult(data);
 
-      // Fire Google Ads conversion event if configured in Admin Settings
       if (
         typeof window !== "undefined" &&
         typeof window.gtag === "function" &&
@@ -183,6 +187,7 @@ export function LeadCaptureForm({
               setName("");
               setPhoneInput("");
               setEmail("");
+              setCustomValues({});
               setConsent(false);
             }}
             className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
@@ -210,10 +215,10 @@ export function LeadCaptureForm({
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
             <Sparkles className="h-3.5 w-3.5" />
-            Instant 15-Second AI Callback
+            {formConfig.form_badge}
           </span>
           <h2 className="mt-2 text-xl font-bold text-slate-900">
-            Book Your Consultation
+            {formConfig.form_title}
           </h2>
         </div>
         <div className="hidden sm:flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
@@ -240,7 +245,7 @@ export function LeadCaptureForm({
             htmlFor="lead-name"
             className="mb-1.5 block text-sm font-medium text-slate-700"
           >
-            Full Name <span className="text-rose-500">*</span>
+            {formConfig.name_label} <span className="text-rose-500">*</span>
           </label>
           <input
             id="lead-name"
@@ -248,7 +253,7 @@ export function LeadCaptureForm({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Vikramaditya Mehta"
+            placeholder={formConfig.name_placeholder}
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
           />
         </div>
@@ -258,11 +263,11 @@ export function LeadCaptureForm({
             htmlFor="lead-phone"
             className="mb-1.5 block text-sm font-medium text-slate-700"
           >
-            Phone Number (India +91 Default) <span className="text-rose-500">*</span>
+            {formConfig.phone_label} <span className="text-rose-500">*</span>
           </label>
           <div className="flex rounded-xl border border-slate-300 bg-white focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-500/20 overflow-hidden">
             <span className="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-600 select-none">
-              🇮🇳 +91
+              {formConfig.default_country_code || "+91"}
             </span>
             <input
               id="lead-phone"
@@ -270,53 +275,68 @@ export function LeadCaptureForm({
               required
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder="98765 43210"
+              placeholder={formConfig.phone_placeholder}
               className="w-full px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
             />
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Enter a 10-digit Indian mobile number (or include +country code).
+            Enter a 10-digit mobile number (or include +country code).
           </p>
         </div>
 
-        <div>
-          <label
-            htmlFor="lead-email"
-            className="mb-1.5 block text-sm font-medium text-slate-700"
-          >
-            Work Email <span className="text-rose-500">*</span>
-          </label>
-          <input
-            id="lead-email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="vikram@company.in"
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-          />
-        </div>
+        {formConfig.show_email && (
+          <div>
+            <label
+              htmlFor="lead-email"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              {formConfig.email_label}{" "}
+              {formConfig.email_required && (
+                <span className="text-rose-500">*</span>
+              )}
+            </label>
+            <input
+              id="lead-email"
+              type="email"
+              required={formConfig.email_required}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={formConfig.email_placeholder}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            />
+          </div>
+        )}
 
-        <div>
-          <label
-            htmlFor="lead-interest"
-            className="mb-1.5 block text-sm font-medium text-slate-700"
-          >
-            Service / Product Interest <span className="text-rose-500">*</span>
-          </label>
-          <select
-            id="lead-interest"
-            value={interest}
-            onChange={(e) => setInterest(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-          >
-            {interestsList.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </div>
+        {formConfig.show_interest && (
+          <div>
+            <label
+              htmlFor="lead-interest"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              {formConfig.interest_label} <span className="text-rose-500">*</span>
+            </label>
+            <select
+              id="lead-interest"
+              value={interest}
+              onChange={(e) => setInterest(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            >
+              {interestsList.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <CustomFieldsInputs
+          fields={formConfig.custom_fields}
+          values={customValues}
+          onChange={(key, val) =>
+            setCustomValues((prev) => ({ ...prev, [key]: val }))
+          }
+        />
 
         <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 cursor-pointer">
           <input
@@ -326,8 +346,7 @@ export function LeadCaptureForm({
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
           />
           <span className="text-xs leading-relaxed text-slate-600">
-            I consent to receive an automated AI qualification voice call and
-            WhatsApp updates regarding my inquiry.{" "}
+            {formConfig.consent_label}{" "}
             <span className="text-rose-500 font-semibold">*</span>
           </span>
         </label>

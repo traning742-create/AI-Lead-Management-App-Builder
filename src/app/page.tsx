@@ -170,6 +170,7 @@ export default async function LandingPage() {
               <LeadCaptureForm
                 ctaText={settings.cta_text}
                 serviceInterests={settings.service_interests}
+                formConfig={settings.lead_form_config}
                 googleAdsId={settings.google_ads_id}
                 googleAdsConversionLabel={settings.google_ads_conversion_label}
               />

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { LeadStatus } from "@prisma/client";
+import { LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { triggerOutboundAICall } from "@/lib/voice-ai";
 import { getCurrentAdminSession } from "@/lib/auth";
@@ -20,6 +20,7 @@ const updateLeadSchema = z.object({
   status: z.nativeEnum(LeadStatus).optional(),
   assigned_rep_id: z.string().nullable().optional(),
   rep_notes: z.string().max(2000).nullable().optional(),
+  custom_fields: z.record(z.string().max(500)).nullable().optional(),
   gclid: z.string().trim().max(255).nullable().optional(),
   utm_source: z.string().trim().max(150).nullable().optional(),
   utm_medium: z.string().trim().max(150).nullable().optional(),
@@ -56,6 +57,11 @@ export async function PATCH(
     if (d.status !== undefined) updateData.status = d.status;
     if (d.assigned_rep_id !== undefined) updateData.assigned_rep_id = d.assigned_rep_id || null;
     if (d.rep_notes !== undefined) updateData.rep_notes = d.rep_notes;
+    if (d.custom_fields !== undefined) {
+      updateData.custom_fields = d.custom_fields
+        ? (d.custom_fields as Prisma.InputJsonValue)
+        : Prisma.JsonNull;
+    }
     if (d.gclid !== undefined) updateData.gclid = d.gclid || null;
     if (d.utm_source !== undefined) updateData.utm_source = d.utm_source || null;
     if (d.utm_medium !== undefined) updateData.utm_medium = d.utm_medium || null;

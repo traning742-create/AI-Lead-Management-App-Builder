@@ -1,4 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import {
+  DEFAULT_LEAD_FORM_CONFIG,
+  normalizeLeadFormConfig,
+  type LeadFormConfig,
+} from "@/lib/lead-form-config";
 
 export const DEFAULT_BRAND_NAME = "VoiceQualify AI";
 export const DEFAULT_HERO_TITLE =
@@ -47,6 +52,7 @@ export interface EffectiveSettings {
   voice_agent_id: string;
   voice_from_number: string;
   sip_trunk_provider: string;
+  lead_form_config: LeadFormConfig;
 }
 
 export async function getEffectiveSettings(): Promise<EffectiveSettings> {
@@ -74,6 +80,7 @@ export async function getEffectiveSettings(): Promise<EffectiveSettings> {
         voice_agent_id: process.env.VOICE_AGENT_ID || "",
         voice_from_number: process.env.VOICE_FROM_NUMBER || "+918040000000",
         sip_trunk_provider: process.env.SIP_TRUNK_PROVIDER || "exotel",
+        lead_form_config: JSON.parse(JSON.stringify(DEFAULT_LEAD_FORM_CONFIG)),
       },
     });
 
@@ -110,6 +117,7 @@ export async function getEffectiveSettings(): Promise<EffectiveSettings> {
       voice_agent_id: row.voice_agent_id || process.env.VOICE_AGENT_ID || "",
       voice_from_number: row.voice_from_number || process.env.VOICE_FROM_NUMBER || "+918040000000",
       sip_trunk_provider: row.sip_trunk_provider || process.env.SIP_TRUNK_PROVIDER || "exotel",
+      lead_form_config: normalizeLeadFormConfig(row.lead_form_config),
     };
   } catch (err) {
     console.error("[getEffectiveSettings] Database unreachable, falling back to defaults:", err);
@@ -133,6 +141,7 @@ export async function getEffectiveSettings(): Promise<EffectiveSettings> {
       voice_agent_id: process.env.VOICE_AGENT_ID || "",
       voice_from_number: process.env.VOICE_FROM_NUMBER || "+918040000000",
       sip_trunk_provider: process.env.SIP_TRUNK_PROVIDER || "exotel",
+      lead_form_config: DEFAULT_LEAD_FORM_CONFIG,
     };
   }
 }

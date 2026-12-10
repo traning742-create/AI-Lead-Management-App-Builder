@@ -19,7 +19,13 @@ import {
   FileText,
   Sparkles,
   Save,
+  Plus,
 } from "lucide-react";
+import { CustomFieldsInputs } from "@/components/CustomFieldsInputs";
+import {
+  DEFAULT_LEAD_FORM_CONFIG,
+  type LeadFormConfig,
+} from "@/lib/lead-form-config";
 import type { LeadDTO, LeadStatusType, SalesRepDTO } from "@/types/lead";
 
 interface RepMetrics {
@@ -43,6 +49,12 @@ export default function SalesRepDashboardPage() {
   const [rep, setRep] = useState<SalesRepDTO | null>(null);
   const [metrics, setMetrics] = useState<RepMetrics | null>(null);
   const [leads, setLeads] = useState<LeadDTO[]>([]);
+  const [formConfig, setFormConfig] = useState<LeadFormConfig>(
+    DEFAULT_LEAD_FORM_CONFIG
+  );
+  const [serviceInterests, setServiceInterests] = useState<string[]>([
+    "AI Voice Qualification & CRM Automation",
+  ]);
   const [statusFilter, setStatusFilter] = useState<"ALL" | LeadStatusType>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -54,6 +66,19 @@ export default function SalesRepDashboardPage() {
   const [savingLead, setSavingLead] = useState(false);
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
 
+  // Add Lead Modal (customized by Admin)
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newInterest, setNewInterest] = useState("");
+  const [newStatus, setNewStatus] = useState<"NEW" | "QUALIFIED" | "CONTACTED">("CONTACTED");
+  const [newNotes, setNewNotes] = useState("");
+  const [newCustomFields, setNewCustomFields] = useState<Record<string, string>>({});
+  const [triggerAiCall, setTriggerAiCall] = useState(false);
+  const [creatingLead, setCreatingLead] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
   const fetchRepPortal = useCallback(async () => {
     setLoading(true);
     try {
@@ -61,20 +86,33 @@ export default function SalesRepDashboardPage() {
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
 
-      const res = await fetch(`/api/rep/me?${params.toString()}`, {
-        cache: "no-store",
-      });
+      const [meRes, cfgRes] = await Promise.all([
+        fetch(`/api/rep/me?${params.toString()}`, { cache: "no-store" }),
+        fetch("/api/rep/leads", { cache: "no-store" }),
+      ]);
 
-      if (res.status === 401) {
+      if (meRes.status === 401) {
         router.replace("/rep/login");
         return;
       }
 
-      const data = await res.json();
-      if (res.ok) {
+      const data = await meRes.json();
+      if (meRes.ok) {
         setRep(data.rep);
         setMetrics(data.metrics);
         setLeads(data.leads || []);
+      }
+
+      if (cfgRes.ok) {
+        const cfgData = await cfgRes.json();
+        if (cfgData.lead_form_config) setFormConfig(cfgData.lead_form_config);
+        if (
+          Array.isArray(cfgData.service_interests) &&
+          cfgData.service_interests.length > 0
+        ) {
+          setServiceInterests(cfgData.service_interests);
+          setNewInterest((prev) => prev || cfgData.service_interests[0]);
+        }
       }
     } finally {
       setLoading(false);
@@ -114,6 +152,52 @@ export default function SalesRepDashboardPage() {
       }
     } finally {
       setSavingLead(false);
+    }
+  };
+
+  const handleRepCreateLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingLead(true);
+    setCreateError(null);
+
+    const prefix = formConfig.default_country_code || "+91";
+    const cleaned = newPhone.trim();
+    const formattedPhone = cleaned.startsWith("+")
+      ? cleaned
+      : `${prefix}${cleaned.replace(/^0+/, "").replace(/\D/g, "")}`;
+
+    try {
+      const res = await fetch("/api/rep/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newName,
+          phone: formattedPhone,
+          email: formConfig.show_email ? newEmail : "",
+          interest: formConfig.show_interest
+            ? newInterest || serviceInterests[0]
+            : serviceInterests[0],
+          status: newStatus,
+          rep_notes: newNotes || null,
+          custom_fields: newCustomFields,
+          trigger_ai_call: triggerAiCall,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCreateError(data.error || "Failed to add lead.");
+        return;
+      }
+      setShowAddModal(false);
+      setNewName("");
+      setNewPhone("");
+      setNewEmail("");
+      setNewNotes("");
+      setNewCustomFields({});
+      setTriggerAiCall(false);
+      fetchRepPortal();
+    } finally {
+      setCreatingLead(false);
     }
   };
 
@@ -163,6 +247,15 @@ export default function SalesRepDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Lead
+            </button>
+
             <button
               type="button"
               onClick={handleToggleAvailability}
@@ -343,6 +436,172 @@ export default function SalesRepDashboardPage() {
         </div>
       </main>
 
+      {/* Sales Rep Lead Entry Modal (Admin-Customized Fields) */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleRepCreateLead}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  {formConfig.form_title}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  New lead will be assigned directly to {rep?.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {createError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {createError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {formConfig.name_label} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder={formConfig.name_placeholder}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {formConfig.phone_label} *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  placeholder={`${formConfig.default_country_code}9876543210`}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              {formConfig.show_email && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {formConfig.email_label}
+                    {formConfig.email_required ? " *" : ""}
+                  </label>
+                  <input
+                    type="email"
+                    required={formConfig.email_required}
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    placeholder={formConfig.email_placeholder}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
+              {formConfig.show_interest && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {formConfig.interest_label}
+                  </label>
+                  <select
+                    value={newInterest}
+                    onChange={(e) => setNewInterest(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  >
+                    {serviceInterests.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Lead Status
+                </label>
+                <select
+                  value={newStatus}
+                  onChange={(e) =>
+                    setNewStatus(
+                      e.target.value as "NEW" | "QUALIFIED" | "CONTACTED"
+                    )
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                >
+                  <option value="CONTACTED">CONTACTED</option>
+                  <option value="QUALIFIED">QUALIFIED</option>
+                  <option value="NEW">NEW</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <CustomFieldsInputs
+                fields={formConfig.custom_fields}
+                values={newCustomFields}
+                onChange={(key, val) =>
+                  setNewCustomFields((prev) => ({ ...prev, [key]: val }))
+                }
+                compact
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Follow-Up Notes
+              </label>
+              <textarea
+                rows={2}
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                placeholder="Call outcome or follow-up reminder..."
+                className="w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={triggerAiCall}
+                onChange={(e) => setTriggerAiCall(e.target.checked)}
+              />
+              Trigger outbound AI qualification call
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creatingLead}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+              >
+                {creatingLead && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save Lead
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Sales Rep Lead Update Drawer */}
       {selectedLead && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm">
@@ -353,7 +612,7 @@ export default function SalesRepDashboardPage() {
                   {selectedLead.name}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {selectedLead.phone} • {selectedLead.email}
+                  {selectedLead.phone} {selectedLead.email ? `• ${selectedLead.email}` : ""}
                 </p>
               </div>
               <button
@@ -385,6 +644,33 @@ export default function SalesRepDashboardPage() {
                   Chat on WhatsApp
                 </a>
               </div>
+
+              {/* Custom Form Answers */}
+              {selectedLead.custom_fields &&
+                Object.keys(selectedLead.custom_fields).length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Additional Lead Details
+                    </h3>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+                      {Object.entries(selectedLead.custom_fields).map(
+                        ([key, val]) => (
+                          <div
+                            key={key}
+                            className="rounded-lg bg-slate-50 p-2.5 border border-slate-100"
+                          >
+                            <p className="text-slate-400 capitalize">
+                              {key.replace(/_/g, " ")}
+                            </p>
+                            <p className="mt-0.5 font-semibold text-slate-800">
+                              {val}
+                            </p>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
 
               {/* Update Status & Notes Form */}
               <form
