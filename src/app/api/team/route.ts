@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { prisma, getDatabaseUrl } from "@/lib/prisma";
 import { isValidE164Phone, normalizePhoneE164 } from "@/lib/phone";
 import { getCurrentAdminSession, hashPassword } from "@/lib/auth";
 
@@ -41,21 +41,22 @@ export async function GET() {
       return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
     }
 
-    if (!process.env.DATABASE_URL) {
+    const dbUrl = getDatabaseUrl();
+    if (!dbUrl) {
       return NextResponse.json(
         {
           error:
-            "DATABASE_URL is missing. Add it in Vercel Project Settings -> Environment Variables (or in .env locally) and redeploy.",
+            "DATABASE_URL is missing. Link your Neon/Postgres store to this Vercel project (or add DATABASE_URL in Settings -> Environment Variables) and redeploy.",
         },
         { status: 503 }
       );
     }
 
-    if (process.env.DATABASE_URL.includes("[YOUR-DB-PASSWORD]")) {
+    if (dbUrl.includes("[YOUR-DB-PASSWORD]")) {
       return NextResponse.json(
         {
           error:
-            "Supabase DATABASE_URL password is not set yet. Replace [YOUR-DB-PASSWORD] in DATABASE_URL.",
+            "DATABASE_URL password placeholder is not set yet. Replace [YOUR-DB-PASSWORD] in DATABASE_URL.",
         },
         { status: 503 }
       );
