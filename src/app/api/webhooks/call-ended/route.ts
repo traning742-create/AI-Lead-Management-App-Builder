@@ -6,6 +6,7 @@ import { evaluateCallTranscript } from "@/lib/openai-eval";
 import { allocateLeadRoundRobin } from "@/lib/allocation";
 import { sendRepAssignmentAlert } from "@/lib/notifications";
 import { getCurrentAdminSession } from "@/lib/auth";
+import { archiveRecordingToPrivateBlob } from "@/lib/blob-storage";
 
 interface NormalizedCallEndedEvent {
   ignored: boolean;
@@ -222,6 +223,13 @@ export async function POST(req: NextRequest) {
 
     const structuredJson = evaluation.structured_analysis as Prisma.InputJsonValue;
 
+    // Archive recording audio into Private Vercel Blob when BLOB_READ_WRITE_TOKEN is configured
+    const storedRecordingUrl = await archiveRecordingToPrivateBlob(
+      event.recordingUrl,
+      lead.id,
+      event.externalCallId || `call_${Date.now()}`
+    );
+
     // Save or update CallLog (idempotent on external_call_id if provided)
     const callLog = event.externalCallId
       ? await prisma.callLog.upsert({
@@ -230,7 +238,7 @@ export async function POST(req: NextRequest) {
             duration_seconds: event.durationSeconds,
             transcript: event.transcript || "No transcript captured.",
             ai_summary: evaluation.ai_summary,
-            recording_url: event.recordingUrl,
+            recording_url: storedRecordingUrl,
             is_qualified: evaluation.is_qualified,
             disqualification_reason: evaluation.disqualification_reason,
             structured_analysis: structuredJson,
@@ -241,7 +249,7 @@ export async function POST(req: NextRequest) {
             duration_seconds: event.durationSeconds,
             transcript: event.transcript || "No transcript captured.",
             ai_summary: evaluation.ai_summary,
-            recording_url: event.recordingUrl,
+            recording_url: storedRecordingUrl,
             is_qualified: evaluation.is_qualified,
             disqualification_reason: evaluation.disqualification_reason,
             structured_analysis: structuredJson,
@@ -253,7 +261,7 @@ export async function POST(req: NextRequest) {
             duration_seconds: event.durationSeconds,
             transcript: event.transcript || "No transcript captured.",
             ai_summary: evaluation.ai_summary,
-            recording_url: event.recordingUrl,
+            recording_url: storedRecordingUrl,
             is_qualified: evaluation.is_qualified,
             disqualification_reason: evaluation.disqualification_reason,
             structured_analysis: structuredJson,
@@ -284,11 +292,17 @@ export async function POST(req: NextRequest) {
 
     let notificationResult = null;
     if (assignedRep) {
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+      const alertRecordingUrl =
+        storedRecordingUrl && storedRecordingUrl.startsWith("/") && appUrl
+          ? `${appUrl}${storedRecordingUrl}`
+          : storedRecordingUrl;
+
       notificationResult = await sendRepAssignmentAlert({
         lead: qualifiedLead,
         assignedRep,
         aiSummary: evaluation.ai_summary,
-        recordingUrl: event.recordingUrl,
+        recordingUrl: alertRecordingUrl,
         durationSeconds: event.durationSeconds,
       });
     }
