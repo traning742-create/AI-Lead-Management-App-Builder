@@ -4,14 +4,21 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
   try {
-    if (
-      !process.env.DATABASE_URL ||
-      process.env.DATABASE_URL.includes("[YOUR-DB-PASSWORD]")
-    ) {
+    if (!process.env.DATABASE_URL) {
       return NextResponse.json(
         {
           error:
-            "Supabase DATABASE_URL password is not set yet. Replace [YOUR-DB-PASSWORD] in .env and restart npm run dev.",
+            "DATABASE_URL is missing. Add it in Vercel Project Settings -> Environment Variables (or in .env locally) and redeploy.",
+        },
+        { status: 503 }
+      );
+    }
+
+    if (process.env.DATABASE_URL.includes("[YOUR-DB-PASSWORD]")) {
+      return NextResponse.json(
+        {
+          error:
+            "Supabase DATABASE_URL password is not set yet. Replace [YOUR-DB-PASSWORD] in DATABASE_URL.",
         },
         { status: 503 }
       );
