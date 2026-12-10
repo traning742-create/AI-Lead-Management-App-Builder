@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Supabase / PostgreSQL via Prisma ORM
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NEW
+  CALLING
+  QUALIFIED
+  DISQUALIFIED
+  CONTACTED
+}
+
+model Lead {
+  id              String     @id @default(cuid())
+  name            String
+  phone           String
+  email           String
+  interest        String
+  gclid           String?
+  utm_source      String?
+  utm_medium      String?
+  utm_campaign    String?
+  consent_given   Boolean    @default(true)
+  status          LeadStatus @default(NEW)
+  assigned_rep_id String?
+  rep_notes       String?    @db.Text
+  created_at      DateTime   @default(now())
+  updated_at      DateTime   @updatedAt
+
+  assigned_rep SalesRep? @relation(fields: [assigned_rep_id], references: [id], onDelete: SetNull)
+  call_logs    CallLog[]
+
+  @@index([status])
+  @@index([assigned_rep_id])
+  @@index([created_at])
+  @@map("Leads")
+}
+
+model CallLog {
+  id                      String   @id @default(cuid())
+  lead_id                 String
+  external_call_id        String?  @unique
+  duration_seconds        Int      @default(0)
+  transcript              String   @db.Text
+  ai_summary              String   @db.Text
+  recording_url           String?
+  is_qualified            Boolean  @default(false)
+  disqualification_reason String?
+  structured_analysis     Json?
+  created_at              DateTime @default(now())
+
+  lead Lead @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+
+  @@index([lead_id])
+  @@index([created_at])
+  @@map("CallLogs")
+}
+
+model SalesRep {
+  id               String    @id @default(cuid())
+  name             String
+  email            String    @unique
+  phone_whatsapp   String
+  password_hash    String?
+  is_active        Boolean   @default(true)
+  last_assigned_at DateTime?
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  leads Lead[]
+
+  @@index([is_active, last_assigned_at])
+  @@map("SalesReps")
+}
+
+model QualificationSettings {
+  id                          String   @id @default("default")
+  brand_name                  String   @default("VoiceQualify AI")
+  hero_title                  String   @default("Qualify Every Ad Lead by AI Voice Call in 15 Seconds.")
+  hero_subtitle               String   @default("Stop letting Google Ads leads go cold. Our AI voice agent calls +91 prospects instantly, verifies budget and timeline, and routes hot buyers to your sales team.")
+  cta_text                    String   @default("Get Instant AI Callback")
+  service_interests           Json?
+  google_ads_id               String?
+  google_ads_conversion_label String?
+  ga4_measurement_id          String?
+  system_prompt               String   @db.Text
+  qualifying_questions        Json
+  qualification_criteria      String   @db.Text
+  whatsapp_webhook_url        String?
+  slack_webhook_url           String?
+  voice_provider              String   @default("retell")
+  voice_agent_id              String?
+  voice_from_number           String?
+  sip_trunk_provider          String   @default("exotel")
+  updated_at                  DateTime @updatedAt
+
+  @@map("QualificationSettings")
+}
