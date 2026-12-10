@@ -98,6 +98,7 @@ model QualificationSettings {
   voice_agent_id              String?
   voice_from_number           String?
   sip_trunk_provider          String   @default("exotel")
+  admin_password_hash         String?
   updated_at                  DateTime @updatedAt
 
   @@map("QualificationSettings")

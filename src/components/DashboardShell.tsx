@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bot,
   LayoutDashboard,
@@ -10,6 +10,7 @@ import {
   Settings,
   ExternalLink,
   PhoneCall,
+  LogOut,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -32,6 +33,13 @@ const NAV_ITEMS = [
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleAdminLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.replace("/admin/login");
+    router.refresh();
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
@@ -75,7 +83,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="mt-auto hidden md:block p-4 border-t border-slate-800/80 space-y-3">
+        <div className="mt-auto hidden md:block p-4 border-t border-slate-800/80 space-y-2.5">
           <div className="rounded-xl bg-slate-900 p-3 border border-slate-800">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
               <PhoneCall className="h-3.5 w-3.5" />
@@ -101,20 +109,39 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <span>Open Landing Page</span>
             <ExternalLink className="h-3.5 w-3.5" />
           </Link>
+
+          <button
+            type="button"
+            onClick={handleAdminLogout}
+            className="w-full flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-900/50 transition"
+          >
+            <span>Admin Logout</span>
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 min-w-0">
         <header className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between md:hidden">
-          <span className="text-sm font-semibold text-slate-800">Dashboard</span>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600"
-          >
-            Landing Page
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
+          <span className="text-sm font-semibold text-slate-800">Admin Panel</span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600"
+            >
+              Landing
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={handleAdminLogout}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Logout
+            </button>
+          </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">{children}</main>
       </div>

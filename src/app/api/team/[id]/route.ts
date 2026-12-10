@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isValidE164Phone, normalizePhoneE164 } from "@/lib/phone";
-import { hashPassword } from "@/lib/auth";
+import { getCurrentAdminSession, hashPassword } from "@/lib/auth";
 
 const updateRepSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
@@ -23,6 +23,11 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
     const body = await req.json().catch(() => null);
     const parsed = updateRepSchema.safeParse(body);
@@ -77,6 +82,11 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
     await prisma.salesRep.delete({ where: { id } });
     return NextResponse.json({ ok: true });

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isValidE164Phone, normalizePhoneE164 } from "@/lib/phone";
-import { hashPassword } from "@/lib/auth";
+import { getCurrentAdminSession, hashPassword } from "@/lib/auth";
 
 const createRepSchema = z.object({
   name: z.string().trim().min(2, "Rep name is required.").max(120),
@@ -36,6 +36,11 @@ const repPublicSelect = {
 
 export async function GET() {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     if (!process.env.DATABASE_URL) {
       return NextResponse.json(
         {
@@ -73,6 +78,11 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = createRepSchema.safeParse(body);
 

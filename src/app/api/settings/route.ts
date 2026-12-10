@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSettings } from "@/lib/settings";
+import { getCurrentAdminSession, hashPassword } from "@/lib/auth";
 
 const settingsSchema = z.object({
   brand_name: z.string().trim().min(2).max(100).optional(),
@@ -25,11 +26,25 @@ const settingsSchema = z.object({
   voice_provider: z.enum(["retell", "vapi"]).optional().default("retell"),
   voice_agent_id: z.string().trim().optional().nullable(),
   voice_from_number: z.string().trim().optional().nullable(),
-  sip_trunk_provider: z.enum(["exotel", "plivo", "twilio", "custom"]).optional().default("exotel"),
+  sip_trunk_provider: z
+    .enum(["exotel", "plivo", "twilio", "custom"])
+    .optional()
+    .default("exotel"),
+  new_admin_password: z
+    .string()
+    .min(6, "New admin password must be at least 6 characters.")
+    .max(100)
+    .optional()
+    .or(z.literal("")),
 });
 
 export async function GET() {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const settings = await getEffectiveSettings();
     return NextResponse.json({ settings });
   } catch (err) {
@@ -43,6 +58,11 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = settingsSchema.safeParse(body);
 
@@ -56,7 +76,7 @@ export async function PUT(req: NextRequest) {
     const d = parsed.data;
     const current = await getEffectiveSettings();
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       brand_name: d.brand_name ?? current.brand_name,
       hero_title: d.hero_title ?? current.hero_title,
       hero_subtitle: d.hero_subtitle ?? current.hero_subtitle,
@@ -76,16 +96,43 @@ export async function PUT(req: NextRequest) {
       sip_trunk_provider: d.sip_trunk_provider,
     };
 
-    const updated = await prisma.qualificationSettings.upsert({
+    if (d.new_admin_password && d.new_admin_password.trim().length >= 6) {
+      payload.admin_password_hash = hashPassword(d.new_admin_password.trim());
+    }
+
+    await prisma.qualificationSettings.upsert({
       where: { id: "default" },
       update: payload,
       create: {
         id: "default",
-        ...payload,
+        ...(payload as {
+          brand_name: string;
+          hero_title: string;
+          hero_subtitle: string;
+          cta_text: string;
+          service_interests: string[];
+          google_ads_id: string;
+          google_ads_conversion_label: string;
+          ga4_measurement_id: string;
+          system_prompt: string;
+          qualifying_questions: string[];
+          qualification_criteria: string;
+          whatsapp_webhook_url: string;
+          slack_webhook_url: string;
+          voice_provider: string;
+          voice_agent_id: string;
+          voice_from_number: string;
+          sip_trunk_provider: string;
+          admin_password_hash?: string;
+        }),
       },
     });
 
-    return NextResponse.json({ settings: updated });
+    const refreshed = await getEffectiveSettings();
+    return NextResponse.json({
+      settings: refreshed,
+      passwordUpdated: Boolean(d.new_admin_password?.trim()),
+    });
   } catch (err) {
     console.error("[PUT /api/settings] Error:", err);
     return NextResponse.json(

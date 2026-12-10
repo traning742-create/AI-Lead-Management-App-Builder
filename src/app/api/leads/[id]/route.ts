@@ -3,10 +3,27 @@ import { z } from "zod";
 import { LeadStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { triggerOutboundAICall } from "@/lib/voice-ai";
+import { getCurrentAdminSession } from "@/lib/auth";
+import { isValidE164Phone, normalizePhoneE164 } from "@/lib/phone";
 
 const updateLeadSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120).optional(),
+  phone: z
+    .string()
+    .trim()
+    .refine((val) => isValidE164Phone(val), {
+      message: "Enter a valid Indian (+91) or E.164 phone number.",
+    })
+    .optional(),
+  email: z.string().trim().email("Enter a valid email address.").max(160).optional(),
+  interest: z.string().trim().min(2).max(200).optional(),
   status: z.nativeEnum(LeadStatus).optional(),
   assigned_rep_id: z.string().nullable().optional(),
+  rep_notes: z.string().max(2000).nullable().optional(),
+  gclid: z.string().trim().max(255).nullable().optional(),
+  utm_source: z.string().trim().max(150).nullable().optional(),
+  utm_medium: z.string().trim().max(150).nullable().optional(),
+  utm_campaign: z.string().trim().max(150).nullable().optional(),
 });
 
 export async function PATCH(
@@ -14,6 +31,11 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
     const body = await req.json().catch(() => null);
     const parsed = updateLeadSchema.safeParse(body);
@@ -25,16 +47,35 @@ export async function PATCH(
       );
     }
 
+    const d = parsed.data;
+    const updateData: Record<string, unknown> = {};
+    if (d.name !== undefined) updateData.name = d.name;
+    if (d.phone !== undefined) updateData.phone = normalizePhoneE164(d.phone);
+    if (d.email !== undefined) updateData.email = d.email.toLowerCase();
+    if (d.interest !== undefined) updateData.interest = d.interest;
+    if (d.status !== undefined) updateData.status = d.status;
+    if (d.assigned_rep_id !== undefined) updateData.assigned_rep_id = d.assigned_rep_id || null;
+    if (d.rep_notes !== undefined) updateData.rep_notes = d.rep_notes;
+    if (d.gclid !== undefined) updateData.gclid = d.gclid || null;
+    if (d.utm_source !== undefined) updateData.utm_source = d.utm_source || null;
+    if (d.utm_medium !== undefined) updateData.utm_medium = d.utm_medium || null;
+    if (d.utm_campaign !== undefined) updateData.utm_campaign = d.utm_campaign || null;
+
     const updated = await prisma.lead.update({
       where: { id },
-      data: {
-        ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
-        ...(parsed.data.assigned_rep_id !== undefined
-          ? { assigned_rep_id: parsed.data.assigned_rep_id }
-          : {}),
-      },
+      data: updateData,
       include: {
-        assigned_rep: true,
+        assigned_rep: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone_whatsapp: true,
+            is_active: true,
+            last_assigned_at: true,
+            created_at: true,
+          },
+        },
         call_logs: { orderBy: { created_at: "desc" } },
       },
     });
@@ -54,6 +95,11 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead) {
@@ -89,6 +135,11 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
     await prisma.lead.delete({ where: { id } });
     return NextResponse.json({ ok: true });

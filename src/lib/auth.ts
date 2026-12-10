@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 
 export const REP_SESSION_COOKIE = "vq_rep_session";
+export const ADMIN_SESSION_COOKIE = "vq_admin_session";
 
 function getSessionSecret(): string {
   return (
@@ -36,12 +37,13 @@ export interface RepSessionPayload {
   exp: number;
 }
 
-export function signRepSession(payload: Omit<RepSessionPayload, "exp">): string {
-  const full: RepSessionPayload = {
-    ...payload,
-    exp: Date.now() + 1000 * 60 * 60 * 24 * 7, // 7 days
-  };
-  const data = Buffer.from(JSON.stringify(full)).toString("base64url");
+export interface AdminSessionPayload {
+  role: "admin";
+  exp: number;
+}
+
+function signToken(payload: object): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = crypto
     .createHmac("sha256", getSessionSecret())
     .update(data)
@@ -49,7 +51,7 @@ export function signRepSession(payload: Omit<RepSessionPayload, "exp">): string 
   return `${data}.${sig}`;
 }
 
-export function verifyRepSessionToken(token: string | undefined): RepSessionPayload | null {
+function verifyToken<T extends { exp?: number }>(token: string | undefined): T | null {
   if (!token || !token.includes(".")) return null;
   const [data, sig] = token.split(".");
   if (!data || !sig) return null;
@@ -68,8 +70,8 @@ export function verifyRepSessionToken(token: string | undefined): RepSessionPayl
   try {
     const parsed = JSON.parse(
       Buffer.from(data, "base64url").toString("utf8")
-    ) as RepSessionPayload;
-    if (!parsed.repId || !parsed.exp || parsed.exp < Date.now()) {
+    ) as T;
+    if (!parsed.exp || parsed.exp < Date.now()) {
       return null;
     }
     return parsed;
@@ -78,8 +80,38 @@ export function verifyRepSessionToken(token: string | undefined): RepSessionPayl
   }
 }
 
+export function signRepSession(payload: Omit<RepSessionPayload, "exp">): string {
+  return signToken({
+    ...payload,
+    exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
+  });
+}
+
+export function verifyRepSessionToken(token: string | undefined): RepSessionPayload | null {
+  const parsed = verifyToken<RepSessionPayload>(token);
+  return parsed?.repId ? parsed : null;
+}
+
 export async function getCurrentRepSession(): Promise<RepSessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(REP_SESSION_COOKIE)?.value;
   return verifyRepSessionToken(token);
+}
+
+export function signAdminSession(): string {
+  return signToken({
+    role: "admin",
+    exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
+  });
+}
+
+export function verifyAdminSessionToken(token: string | undefined): AdminSessionPayload | null {
+  const parsed = verifyToken<AdminSessionPayload>(token);
+  return parsed?.role === "admin" ? parsed : null;
+}
+
+export async function getCurrentAdminSession(): Promise<AdminSessionPayload | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  return verifyAdminSessionToken(token);
 }

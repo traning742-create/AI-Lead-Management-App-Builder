@@ -13,6 +13,7 @@ import {
   Layout,
   Megaphone,
   Copy,
+  ShieldCheck,
 } from "lucide-react";
 
 interface SettingsPayload {
@@ -57,6 +58,7 @@ export default function QualificationSettingsPage() {
   });
 
   const [interestsText, setInterestsText] = useState("");
+  const [newAdminPassword, setNewAdminPassword] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -161,6 +163,9 @@ export default function QualificationSettingsPage() {
               ? cleanedInterests
               : ["AI Voice Qualification & CRM Automation"],
           qualifying_questions: cleanedQuestions,
+          ...(newAdminPassword.trim()
+            ? { new_admin_password: newAdminPassword.trim() }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -168,6 +173,7 @@ export default function QualificationSettingsPage() {
         setError(data.error || "Failed to save settings.");
         return;
       }
+      setNewAdminPassword("");
       setSavedBanner(true);
     } catch {
       setError("Network error saving settings.");
@@ -616,6 +622,32 @@ export default function QualificationSettingsPage() {
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800"
             />
           </div>
+        </div>
+      </section>
+
+      {/* 5. Admin Panel Security */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <ShieldCheck className="h-5 w-5 text-brand-600" />
+          <h2 className="text-base font-semibold text-slate-900">
+            Admin Panel Password
+          </h2>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-slate-700">
+            Set / Change Admin Password (leave blank to keep current password)
+          </label>
+          <input
+            type="password"
+            value={newAdminPassword}
+            onChange={(e) => setNewAdminPassword(e.target.value)}
+            placeholder="New admin password (min 6 characters)"
+            className="w-full max-w-md rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800"
+          />
+          <p className="mt-1 text-xs text-slate-500">
+            Protects /dashboard, /dashboard/team, /dashboard/settings, and all admin API routes.
+          </p>
         </div>
       </section>
     </form>

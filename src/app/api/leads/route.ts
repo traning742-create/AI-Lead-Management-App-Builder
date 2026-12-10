@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LeadStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCurrentAdminSession } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   try {
+    const adminSession = await getCurrentAdminSession();
+    if (!adminSession) {
+      return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+    }
+
     if (!process.env.DATABASE_URL) {
       return NextResponse.json(
         {

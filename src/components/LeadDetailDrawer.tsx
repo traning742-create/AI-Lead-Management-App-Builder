@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   Phone,
@@ -16,6 +16,9 @@ import {
   PhoneCall,
   Sparkles,
   Loader2,
+  Pencil,
+  Save,
+  Trash2,
 } from "lucide-react";
 import type { LeadDTO, LeadStatusType, SalesRepDTO } from "@/types/lead";
 
@@ -40,18 +43,90 @@ export function LeadDetailDrawer({
   onClose,
   onLeadUpdated,
 }: LeadDetailDrawerProps) {
+  const [editing, setEditing] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [retryingCall, setRetryingCall] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Editable lead fields
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editInterest, setEditInterest] = useState("");
+  const [editStatus, setEditStatus] = useState<LeadStatusType>("NEW");
+  const [editRepId, setEditRepId] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editUtmSource, setEditUtmSource] = useState("");
+  const [editUtmMedium, setEditUtmMedium] = useState("");
+  const [editUtmCampaign, setEditUtmCampaign] = useState("");
+  const [editGclid, setEditGclid] = useState("");
+
+  useEffect(() => {
+    if (lead) {
+      setEditing(false);
+      setActionMsg(null);
+      setErrorMsg(null);
+      setEditName(lead.name);
+      setEditPhone(lead.phone);
+      setEditEmail(lead.email);
+      setEditInterest(lead.interest);
+      setEditStatus(lead.status);
+      setEditRepId(lead.assigned_rep_id || "");
+      setEditNotes(lead.rep_notes || "");
+      setEditUtmSource(lead.utm_source || "");
+      setEditUtmMedium(lead.utm_medium || "");
+      setEditUtmCampaign(lead.utm_campaign || "");
+      setEditGclid(lead.gclid || "");
+    }
+  }, [lead]);
 
   if (!lead) return null;
 
   const latestCall = lead.call_logs?.[0] || null;
 
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpdating(true);
+    setActionMsg(null);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/leads/${lead.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName,
+          phone: editPhone,
+          email: editEmail,
+          interest: editInterest,
+          status: editStatus,
+          assigned_rep_id: editRepId || null,
+          rep_notes: editNotes || null,
+          utm_source: editUtmSource || null,
+          utm_medium: editUtmMedium || null,
+          utm_campaign: editUtmCampaign || null,
+          gclid: editGclid || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to update lead.");
+        return;
+      }
+      setEditing(false);
+      setActionMsg("Lead details updated.");
+      onLeadUpdated();
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const handleStatusChange = async (newStatus: LeadStatusType) => {
     setUpdating(true);
     setActionMsg(null);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/leads/${lead.id}`, {
         method: "PATCH",
@@ -70,6 +145,7 @@ export function LeadDetailDrawer({
   const handleRepChange = async (repId: string) => {
     setUpdating(true);
     setActionMsg(null);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/leads/${lead.id}`, {
         method: "PATCH",
@@ -85,9 +161,33 @@ export function LeadDetailDrawer({
     }
   };
 
+  const handleDeleteLead = async () => {
+    if (
+      !window.confirm(
+        `Delete lead "${lead.name}" and all associated call logs? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/leads/${lead.id}`, { method: "DELETE" });
+      if (res.ok) {
+        onClose();
+        onLeadUpdated();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setErrorMsg(data.error || "Failed to delete lead.");
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleRetryCall = async () => {
     setRetryingCall(true);
     setActionMsg(null);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/leads/${lead.id}`, {
         method: "POST",
@@ -103,6 +203,7 @@ export function LeadDetailDrawer({
   const handleSimulateCallWebhook = async (qualify: boolean) => {
     setSimulating(true);
     setActionMsg(null);
+    setErrorMsg(null);
     try {
       const transcript = qualify
         ? `Agent: Hi ${lead.name}, calling from VoiceQualify AI regarding ${lead.interest}. Are you looking to get started within the next 3 months?\nLead: Yes, we want to launch this month and have an INR 75,000 budget approved.`
@@ -144,7 +245,7 @@ export function LeadDetailDrawer({
         );
         onLeadUpdated();
       } else {
-        setActionMsg(data.error || "Simulation failed.");
+        setErrorMsg(data.error || "Simulation failed.");
       }
     } finally {
       setSimulating(false);
@@ -155,10 +256,12 @@ export function LeadDetailDrawer({
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm">
       <div className="relative flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-bold text-slate-900">{lead.name}</h2>
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-xl font-bold text-slate-900 truncate">
+                {lead.name}
+              </h2>
               <span
                 className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                   STATUS_STYLES[lead.status]
@@ -172,88 +275,305 @@ export function LeadDetailDrawer({
               {new Date(lead.created_at).toLocaleString()}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Close drawer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setEditing((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                editing
+                  ? "border-slate-300 bg-slate-100 text-slate-800"
+                  : "border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {editing ? "Cancel Edit" : "Edit Lead"}
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleDeleteLead}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+              title="Delete Lead"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Close drawer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {actionMsg && (
-            <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs font-medium text-brand-700">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
               {actionMsg}
             </div>
           )}
 
-          {/* Contact & Pipeline Controls */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Lead Details
-              </h3>
-              <div className="flex items-center gap-2 text-sm text-slate-800">
-                <Phone className="h-4 w-4 text-slate-400" />
-                <span className="font-medium">{lead.phone}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-slate-800">
-                <Mail className="h-4 w-4 text-slate-400" />
-                <span className="truncate">{lead.email}</span>
-              </div>
-              <div className="flex items-start gap-2 text-sm text-slate-800">
-                <Tag className="mt-0.5 h-4 w-4 text-slate-400 shrink-0" />
-                <span>{lead.interest}</span>
-              </div>
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+              {errorMsg}
             </div>
+          )}
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Pipeline &amp; Assignment
+          {editing ? (
+            /* Full Lead Modification Form */
+            <form
+              onSubmit={handleSaveEdit}
+              className="rounded-xl border border-brand-200 bg-brand-50/30 p-5 space-y-4"
+            >
+              <h3 className="text-sm font-bold text-slate-900">
+                Modify Lead Details
               </h3>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  Lead Status
-                </label>
-                <select
-                  disabled={updating}
-                  value={lead.status}
-                  onChange={(e) =>
-                    handleStatusChange(e.target.value as LeadStatusType)
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
-                >
-                  <option value="NEW">NEW</option>
-                  <option value="CALLING">CALLING</option>
-                  <option value="QUALIFIED">QUALIFIED</option>
-                  <option value="DISQUALIFIED">DISQUALIFIED</option>
-                  <option value="CONTACTED">CONTACTED</option>
-                </select>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Phone (+91 / E.164)
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Service / Product Interest
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editInterest}
+                    onChange={(e) => setEditInterest(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Status
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) =>
+                      setEditStatus(e.target.value as LeadStatusType)
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  >
+                    <option value="NEW">NEW</option>
+                    <option value="CALLING">CALLING</option>
+                    <option value="QUALIFIED">QUALIFIED</option>
+                    <option value="DISQUALIFIED">DISQUALIFIED</option>
+                    <option value="CONTACTED">CONTACTED</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Assigned Sales Rep
+                  </label>
+                  <select
+                    value={editRepId}
+                    onChange={(e) => setEditRepId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  >
+                    <option value="">Unassigned</option>
+                    {reps.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} {r.is_active ? "" : "(Inactive)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                    utm_source
+                  </label>
+                  <input
+                    type="text"
+                    value={editUtmSource}
+                    onChange={(e) => setEditUtmSource(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                    utm_medium
+                  </label>
+                  <input
+                    type="text"
+                    value={editUtmMedium}
+                    onChange={(e) => setEditUtmMedium(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                    utm_campaign
+                  </label>
+                  <input
+                    type="text"
+                    value={editUtmCampaign}
+                    onChange={(e) => setEditUtmCampaign(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                    gclid
+                  </label>
+                  <input
+                    type="text"
+                    value={editGclid}
+                    onChange={(e) => setEditGclid(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-600">
-                  <UserCheck className="h-3.5 w-3.5" />
-                  Assigned Sales Rep
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Admin / Sales Rep Notes
                 </label>
-                <select
-                  disabled={updating}
-                  value={lead.assigned_rep_id || ""}
-                  onChange={(e) => handleRepChange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                <textarea
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Add notes, budget details, or callback instructions..."
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  <option value="">Unassigned</option>
-                  {reps.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} {r.is_active ? "" : "(Inactive)"}
-                    </option>
-                  ))}
-                </select>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updating}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+                >
+                  {updating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Save Lead Changes
+                </button>
+              </div>
+            </form>
+          ) : (
+            /* Contact & Pipeline Controls */
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Lead Details
+                </h3>
+                <div className="flex items-center gap-2 text-sm text-slate-800">
+                  <Phone className="h-4 w-4 text-slate-400" />
+                  <span className="font-medium">{lead.phone}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-slate-800">
+                  <Mail className="h-4 w-4 text-slate-400" />
+                  <span className="truncate">{lead.email}</span>
+                </div>
+                <div className="flex items-start gap-2 text-sm text-slate-800">
+                  <Tag className="mt-0.5 h-4 w-4 text-slate-400 shrink-0" />
+                  <span>{lead.interest}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Quick Pipeline Update
+                </h3>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Lead Status
+                  </label>
+                  <select
+                    disabled={updating}
+                    value={lead.status}
+                    onChange={(e) =>
+                      handleStatusChange(e.target.value as LeadStatusType)
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                  >
+                    <option value="NEW">NEW</option>
+                    <option value="CALLING">CALLING</option>
+                    <option value="QUALIFIED">QUALIFIED</option>
+                    <option value="DISQUALIFIED">DISQUALIFIED</option>
+                    <option value="CONTACTED">CONTACTED</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-600">
+                    <UserCheck className="h-3.5 w-3.5" />
+                    Assigned Sales Rep
+                  </label>
+                  <select
+                    disabled={updating}
+                    value={lead.assigned_rep_id || ""}
+                    onChange={(e) => handleRepChange(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                  >
+                    <option value="">Unassigned</option>
+                    {reps.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} {r.is_active ? "" : "(Inactive)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
+          )}
+
+          {/* Notes Banner (if present) */}
+          {lead.rep_notes && !editing && (
+            <div className="rounded-xl border border-violet-200 bg-violet-50 p-3.5 text-xs text-violet-900">
+              <span className="font-semibold">Notes: </span>
+              {lead.rep_notes}
+            </div>
+          )}
 
           {/* Google Ads / UTM Attribution */}
           <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -328,15 +648,9 @@ export function LeadDetailDrawer({
                   {latestCall.ai_summary}
                 </p>
 
-              {latestCall.disqualification_reason && (
+                {latestCall.disqualification_reason && (
                   <p className="mt-2.5 text-xs font-medium text-rose-700 bg-rose-50 rounded-lg px-3 py-2 border border-rose-100">
                     Disqualification Reason: {latestCall.disqualification_reason}
-                  </p>
-                )}
-
-                {lead.rep_notes && (
-                  <p className="mt-2.5 text-xs font-medium text-slate-700 bg-violet-50 rounded-lg px-3 py-2 border border-violet-100">
-                    Sales Rep Notes: {lead.rep_notes}
                   </p>
                 )}
               </div>

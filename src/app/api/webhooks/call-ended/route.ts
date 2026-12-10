@@ -5,6 +5,7 @@ import { verifyVoiceWebhookSignature } from "@/lib/webhook-security";
 import { evaluateCallTranscript } from "@/lib/openai-eval";
 import { allocateLeadRoundRobin } from "@/lib/allocation";
 import { sendRepAssignmentAlert } from "@/lib/notifications";
+import { getCurrentAdminSession } from "@/lib/auth";
 
 interface NormalizedCallEndedEvent {
   ignored: boolean;
@@ -166,7 +167,12 @@ function extractCallEndedEvent(payload: Record<string, unknown>): NormalizedCall
 export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
-    const verification = verifyVoiceWebhookSignature(rawBody, req.headers);
+    const isAdminSim =
+      req.headers.get("x-internal-simulation") === "true" &&
+      Boolean(await getCurrentAdminSession());
+    const verification = isAdminSim
+      ? { valid: true }
+      : verifyVoiceWebhookSignature(rawBody, req.headers);
 
     if (!verification.valid) {
       return NextResponse.json(
