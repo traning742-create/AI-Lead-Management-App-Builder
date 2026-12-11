@@ -15,7 +15,9 @@ import {
   Copy,
   ShieldCheck,
   ClipboardList,
+  Building2,
 } from "lucide-react";
+import { INDIAN_GST_STATES } from "@/lib/gst";
 import {
   DEFAULT_LEAD_FORM_CONFIG,
   type CustomFieldType,
@@ -42,6 +44,13 @@ interface SettingsPayload {
   voice_from_number: string;
   sip_trunk_provider: "exotel" | "plivo" | "twilio" | "custom";
   lead_form_config: LeadFormConfig;
+  seller_legal_name: string;
+  seller_gstin: string;
+  seller_address: string;
+  seller_state_code: string;
+  default_payment_terms: string;
+  default_delivery_terms: string;
+  default_bank_details: string;
 }
 
 export default function QualificationSettingsPage() {
@@ -64,6 +73,13 @@ export default function QualificationSettingsPage() {
     voice_from_number: "+918040000000",
     sip_trunk_provider: "exotel",
     lead_form_config: DEFAULT_LEAD_FORM_CONFIG,
+    seller_legal_name: "VoiceQualify Technologies Pvt. Ltd.",
+    seller_gstin: "07AAACV1234F1Z5",
+    seller_address: "",
+    seller_state_code: "07",
+    default_payment_terms: "",
+    default_delivery_terms: "",
+    default_bank_details: "",
   });
 
   const [interestsText, setInterestsText] = useState("");
@@ -109,6 +125,13 @@ export default function QualificationSettingsPage() {
             voice_from_number: s.voice_from_number || "+918040000000",
             sip_trunk_provider: s.sip_trunk_provider || "exotel",
             lead_form_config: s.lead_form_config || DEFAULT_LEAD_FORM_CONFIG,
+            seller_legal_name: s.seller_legal_name || "",
+            seller_gstin: s.seller_gstin || "",
+            seller_address: s.seller_address || "",
+            seller_state_code: s.seller_state_code || "07",
+            default_payment_terms: s.default_payment_terms || "",
+            default_delivery_terms: s.default_delivery_terms || "",
+            default_bank_details: s.default_bank_details || "",
           });
         }
       } catch {
@@ -1002,7 +1025,139 @@ export default function QualificationSettingsPage() {
         </div>
       </section>
 
-      {/* 5. Admin Panel Security */}
+      {/* 5. Seller GST & Proforma Invoice Defaults */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <Building2 className="h-5 w-5 text-brand-600" />
+          <h2 className="text-base font-semibold text-slate-900">
+            Seller GST &amp; Proforma Invoice Defaults
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Seller Legal Name
+            </label>
+            <input
+              type="text"
+              value={form.seller_legal_name}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  seller_legal_name: e.target.value,
+                }))
+              }
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Seller GSTIN
+            </label>
+            <input
+              type="text"
+              value={form.seller_gstin}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  seller_gstin: e.target.value.toUpperCase(),
+                }))
+              }
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Seller GST State Code
+            </label>
+            <select
+              value={form.seller_state_code}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  seller_state_code: e.target.value,
+                }))
+              }
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800"
+            >
+              {INDIAN_GST_STATES.map((st) => (
+                <option key={st.code} value={st.code}>
+                  {st.code} - {st.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-slate-700">
+            Seller Registered Address
+          </label>
+          <input
+            type="text"
+            value={form.seller_address}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, seller_address: e.target.value }))
+            }
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Default Payment Terms
+            </label>
+            <input
+              type="text"
+              value={form.default_payment_terms}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  default_payment_terms: e.target.value,
+                }))
+              }
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Default Delivery Terms
+            </label>
+            <input
+              type="text"
+              value={form.default_delivery_terms}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  default_delivery_terms: e.target.value,
+                }))
+              }
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-slate-700">
+            Default Bank Details (NEFT / RTGS)
+          </label>
+          <textarea
+            rows={2}
+            value={form.default_bank_details}
+            onChange={(e) =>
+              setForm((prev) => ({
+                ...prev,
+                default_bank_details: e.target.value,
+              }))
+            }
+            className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800"
+          />
+        </div>
+      </section>
+
+      {/* 6. Admin Panel Security */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <ShieldCheck className="h-5 w-5 text-brand-600" />

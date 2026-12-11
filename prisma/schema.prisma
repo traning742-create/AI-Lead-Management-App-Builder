@@ -3,7 +3,6 @@ generator client {
 }
 
 datasource db {
-  // Supabase / PostgreSQL via Prisma ORM
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
@@ -14,32 +13,70 @@ enum LeadStatus {
   QUALIFIED
   DISQUALIFIED
   CONTACTED
+  PROPOSAL_SENT
+  WON
+  LOST
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+  STATUS_CHANGE
+}
+
+enum ProductUnit {
+  PCS
+  KG
+  BOX
+  NOS
+  SET
+}
+
+enum ProformaStatus {
+  DRAFT
+  SENT
+  APPROVED
+  CONVERTED_TO_ORDER
+  CANCELLED
 }
 
 model Lead {
-  id              String     @id @default(cuid())
-  name            String
-  phone           String
-  email           String
-  interest        String
-  gclid           String?
-  utm_source      String?
-  utm_medium      String?
-  utm_campaign    String?
-  consent_given   Boolean    @default(true)
-  status          LeadStatus @default(NEW)
-  assigned_rep_id String?
-  rep_notes       String?    @db.Text
-  custom_fields   Json?
-  created_at      DateTime   @default(now())
-  updated_at      DateTime   @updatedAt
+  id                 String     @id @default(cuid())
+  name               String
+  company_name       String?
+  contact_person     String?
+  phone              String
+  email              String
+  interest           String
+  gstin              String?
+  billing_address    String?    @db.Text
+  shipping_address   String?    @db.Text
+  state_code         String?
+  source             String?
+  gclid              String?
+  utm_source         String?
+  utm_medium         String?
+  utm_campaign       String?
+  consent_given      Boolean    @default(true)
+  status             LeadStatus @default(NEW)
+  assigned_rep_id    String?
+  rep_notes          String?    @db.Text
+  custom_fields      Json?
+  next_followup_date DateTime?
+  created_at         DateTime   @default(now())
+  updated_at         DateTime   @updatedAt
 
-  assigned_rep SalesRep? @relation(fields: [assigned_rep_id], references: [id], onDelete: SetNull)
-  call_logs    CallLog[]
+  assigned_rep      SalesRep?         @relation(fields: [assigned_rep_id], references: [id], onDelete: SetNull)
+  call_logs         CallLog[]
+  activities        LeadActivity[]
+  proforma_invoices ProformaInvoice[]
 
   @@index([status])
   @@index([assigned_rep_id])
   @@index([created_at])
+  @@index([next_followup_date])
   @@map("Leads")
 }
 
@@ -74,10 +111,110 @@ model SalesRep {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  leads Lead[]
+  leads             Lead[]
+  activities        LeadActivity[]
+  proforma_invoices ProformaInvoice[]
 
   @@index([is_active, last_assigned_at])
   @@map("SalesReps")
+}
+
+model LeadActivity {
+  id                 String       @id @default(cuid())
+  lead_id            String
+  rep_id             String?
+  actor_role         String       @default("ADMIN")
+  actor_name         String       @default("Admin")
+  activity_type      ActivityType @default(NOTE)
+  summary            String       @db.Text
+  next_followup_date DateTime?
+  created_at         DateTime     @default(now())
+
+  lead Lead      @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  rep  SalesRep? @relation(fields: [rep_id], references: [id], onDelete: SetNull)
+
+  @@index([lead_id])
+  @@index([rep_id])
+  @@index([next_followup_date])
+  @@map("lead_activities")
+}
+
+model Product {
+  id           String      @id @default(cuid())
+  sku_code     String      @unique
+  name         String
+  description  String?     @db.Text
+  hsn_sac_code String
+  unit         ProductUnit @default(NOS)
+  base_price   Decimal     @db.Decimal(12, 2)
+  tax_rate     Int         @default(18)
+  is_active    Boolean     @default(true)
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @updatedAt
+
+  proforma_items ProformaItem[]
+
+  @@index([is_active])
+  @@map("products")
+}
+
+model ProformaInvoice {
+  id                String         @id @default(cuid())
+  pi_number         String         @unique
+  lead_id           String
+  created_by_rep_id String?
+  created_by_role   String         @default("ADMIN")
+  issue_date        DateTime       @default(now())
+  valid_until       DateTime
+  status            ProformaStatus @default(DRAFT)
+  seller_state_code String         @default("07")
+  buyer_state_code  String         @default("07")
+  subtotal          Decimal        @db.Decimal(12, 2)
+  cgst_total        Decimal        @db.Decimal(12, 2)
+  sgst_total        Decimal        @db.Decimal(12, 2)
+  igst_total        Decimal        @db.Decimal(12, 2)
+  round_off         Decimal        @db.Decimal(10, 2) @default(0)
+  grand_total       Decimal        @db.Decimal(12, 2)
+  payment_terms     String?        @db.Text
+  delivery_terms    String?        @db.Text
+  bank_details      String?        @db.Text
+  notes             String?        @db.Text
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
+
+  lead           Lead           @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  created_by_rep SalesRep?      @relation(fields: [created_by_rep_id], references: [id], onDelete: SetNull)
+  items          ProformaItem[]
+
+  @@index([lead_id])
+  @@index([status])
+  @@index([created_by_rep_id])
+  @@map("proforma_invoices")
+}
+
+model ProformaItem {
+  id               String      @id @default(cuid())
+  proforma_id      String
+  product_id       String?
+  item_name        String
+  description      String?     @db.Text
+  hsn_sac_code     String
+  quantity         Decimal     @db.Decimal(12, 3)
+  unit             ProductUnit @default(NOS)
+  unit_price       Decimal     @db.Decimal(12, 2)
+  discount_percent Decimal     @db.Decimal(5, 2) @default(0)
+  taxable_amount   Decimal     @db.Decimal(12, 2)
+  tax_rate         Int         @default(18)
+  cgst_amount      Decimal     @db.Decimal(12, 2)
+  sgst_amount      Decimal     @db.Decimal(12, 2)
+  igst_amount      Decimal     @db.Decimal(12, 2)
+  line_total       Decimal     @db.Decimal(12, 2)
+
+  proforma ProformaInvoice @relation(fields: [proforma_id], references: [id], onDelete: Cascade)
+  product  Product?        @relation(fields: [product_id], references: [id], onDelete: SetNull)
+
+  @@index([proforma_id])
+  @@map("proforma_items")
 }
 
 model QualificationSettings {
@@ -101,6 +238,13 @@ model QualificationSettings {
   sip_trunk_provider          String   @default("exotel")
   lead_form_config            Json?
   admin_password_hash         String?
+  seller_legal_name           String   @default("VoiceQualify Technologies Pvt. Ltd.")
+  seller_gstin                String   @default("07AAACV1234F1Z5")
+  seller_address              String   @default("Level 4, Tower B, Cyber Hub, New Delhi - 110001")
+  seller_state_code           String   @default("07")
+  default_payment_terms       String   @default("100% advance via NEFT / RTGS / UPI prior to order confirmation.")
+  default_delivery_terms      String   @default("Delivery / Onboarding within 5-7 business days from receipt of payment.")
+  default_bank_details        String   @default("Bank: HDFC Bank Ltd | A/C Name: VoiceQualify Technologies Pvt. Ltd. | A/C No: 50200012345678 | IFSC: HDFC0000001 | Branch: Connaught Place, New Delhi")
   updated_at                  DateTime @updatedAt
 
   @@map("QualificationSettings")

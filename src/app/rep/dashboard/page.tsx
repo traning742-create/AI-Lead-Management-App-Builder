@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bot,
@@ -20,6 +21,9 @@ import {
   Sparkles,
   Save,
   Plus,
+  Kanban,
+  FileSpreadsheet,
+  Package,
 } from "lucide-react";
 import { CustomFieldsInputs } from "@/components/CustomFieldsInputs";
 import {
@@ -42,6 +46,9 @@ const STATUS_BADGE: Record<LeadStatusType, string> = {
   QUALIFIED: "bg-emerald-100 text-emerald-700",
   DISQUALIFIED: "bg-rose-100 text-rose-700",
   CONTACTED: "bg-violet-100 text-violet-700",
+  PROPOSAL_SENT: "bg-amber-100 text-amber-800",
+  WON: "bg-green-100 text-green-800",
+  LOST: "bg-rose-100 text-rose-700",
 };
 
 export default function SalesRepDashboardPage() {
@@ -246,7 +253,28 @@ export default function SalesRepDashboardPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/leads"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Kanban className="h-3.5 w-3.5" />
+              CRM / Leads
+            </Link>
+            <Link
+              href="/proforma"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              Proforma Invoices
+            </Link>
+            <Link
+              href="/products"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Package className="h-3.5 w-3.5" />
+              Products
+            </Link>
             <button
               type="button"
               onClick={() => setShowAddModal(true)}

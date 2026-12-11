@@ -115,3 +115,30 @@ export async function getCurrentAdminSession(): Promise<AdminSessionPayload | nu
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   return verifyAdminSessionToken(token);
 }
+
+export type AppActor =
+  | { role: "ADMIN"; repId: null; name: "Admin" }
+  | { role: "SALESPERSON"; repId: string; email: string; name: string };
+
+/**
+ * Resolves the active authenticated user role (ADMIN or SALESPERSON).
+ * Used across shared CRM, Products, and Proforma Invoicing endpoints.
+ */
+export async function getCurrentActor(): Promise<AppActor | null> {
+  const admin = await getCurrentAdminSession();
+  if (admin) {
+    return { role: "ADMIN", repId: null, name: "Admin" };
+  }
+
+  const rep = await getCurrentRepSession();
+  if (rep) {
+    return {
+      role: "SALESPERSON",
+      repId: rep.repId,
+      email: rep.email,
+      name: rep.name,
+    };
+  }
+
+  return null;
+}

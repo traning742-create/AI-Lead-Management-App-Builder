@@ -1,4 +1,4 @@
-import { PrismaClient, LeadStatus } from "@prisma/client";
+import { PrismaClient, LeadStatus, ProductUnit } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth";
 
 const prisma = new PrismaClient();
@@ -161,6 +161,58 @@ async function main() {
         status: LeadStatus.CONTACTED,
         assigned_rep_id: rep2.id,
       },
+    });
+  }
+
+  // 4. Sample Products / Services Catalog
+  const sampleProducts = [
+    {
+      sku_code: "SKU-VOICE-01",
+      name: "AI Voice Qualification Platform (Annual License)",
+      description: "Automated outbound AI qualification calls with CRM sync and call scoring",
+      hsn_sac_code: "998314",
+      unit: ProductUnit.SET,
+      base_price: 75000,
+      tax_rate: 18,
+      is_active: true,
+    },
+    {
+      sku_code: "SKU-SIP-02",
+      name: "India +91 Plivo/Exotel SIP Trunk Integration",
+      description: "Dedicated Indian DID provisioning & SIP trunk setup",
+      hsn_sac_code: "998413",
+      unit: ProductUnit.NOS,
+      base_price: 25000,
+      tax_rate: 18,
+      is_active: true,
+    },
+    {
+      sku_code: "SKU-CRM-03",
+      name: "WhatsApp & Slack Round-Robin Routing Module",
+      description: "Instant qualified lead dispatch and round-robin assignment engine",
+      hsn_sac_code: "998313",
+      unit: ProductUnit.NOS,
+      base_price: 18000,
+      tax_rate: 18,
+      is_active: true,
+    },
+    {
+      sku_code: "SKU-TRN-04",
+      name: "Enterprise Onboarding & Custom Prompt Engineering",
+      description: "Dedicated implementation, script tuning, and team training",
+      hsn_sac_code: "998319",
+      unit: ProductUnit.PCS,
+      base_price: 15000,
+      tax_rate: 18,
+      is_active: true,
+    },
+  ];
+
+  for (const prod of sampleProducts) {
+    await prisma.product.upsert({
+      where: { sku_code: prod.sku_code },
+      update: {},
+      create: prod,
     });
   }
 

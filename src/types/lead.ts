@@ -3,7 +3,10 @@ export type LeadStatusType =
   | "CALLING"
   | "QUALIFIED"
   | "DISQUALIFIED"
-  | "CONTACTED";
+  | "CONTACTED"
+  | "PROPOSAL_SENT"
+  | "WON"
+  | "LOST";
 
 export interface SalesRepDTO {
   id: string;

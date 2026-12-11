@@ -38,6 +38,9 @@ const STATUS_STYLES: Record<LeadStatusType, string> = {
   QUALIFIED: "bg-emerald-50 text-emerald-700 border-emerald-200",
   DISQUALIFIED: "bg-rose-50 text-rose-700 border-rose-200",
   CONTACTED: "bg-violet-50 text-violet-700 border-violet-200",
+  PROPOSAL_SENT: "bg-amber-50 text-amber-800 border-amber-200",
+  WON: "bg-green-50 text-green-800 border-green-200",
+  LOST: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 export function LeadDetailDrawer({

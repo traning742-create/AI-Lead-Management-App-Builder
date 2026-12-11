@@ -87,6 +87,9 @@ export async function GET(req: NextRequest) {
       QUALIFIED: 0,
       DISQUALIFIED: 0,
       CONTACTED: 0,
+      PROPOSAL_SENT: 0,
+      WON: 0,
+      LOST: 0,
     };
 
     for (const row of allRepCounts) {

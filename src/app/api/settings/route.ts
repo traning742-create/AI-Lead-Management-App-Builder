@@ -33,6 +33,13 @@ const settingsSchema = z.object({
     .optional()
     .default("exotel"),
   lead_form_config: z.unknown().optional(),
+  seller_legal_name: z.string().trim().min(2).max(200).optional(),
+  seller_gstin: z.string().trim().max(20).optional(),
+  seller_address: z.string().trim().max(400).optional(),
+  seller_state_code: z.string().trim().max(4).optional(),
+  default_payment_terms: z.string().trim().max(500).optional(),
+  default_delivery_terms: z.string().trim().max(500).optional(),
+  default_bank_details: z.string().trim().max(800).optional(),
   new_admin_password: z
     .string()
     .min(6, "New admin password must be at least 6 characters.")
@@ -104,6 +111,16 @@ export async function PUT(req: NextRequest) {
             : current.lead_form_config
         )
       ),
+      seller_legal_name: d.seller_legal_name ?? current.seller_legal_name,
+      seller_gstin: d.seller_gstin ?? current.seller_gstin,
+      seller_address: d.seller_address ?? current.seller_address,
+      seller_state_code: d.seller_state_code ?? current.seller_state_code,
+      default_payment_terms:
+        d.default_payment_terms ?? current.default_payment_terms,
+      default_delivery_terms:
+        d.default_delivery_terms ?? current.default_delivery_terms,
+      default_bank_details:
+        d.default_bank_details ?? current.default_bank_details,
     };
 
     if (d.new_admin_password && d.new_admin_password.trim().length >= 6) {

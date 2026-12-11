@@ -11,13 +11,31 @@ import {
   ExternalLink,
   PhoneCall,
   LogOut,
+  Kanban,
+  FileSpreadsheet,
+  Package,
 } from "lucide-react";
 
 const NAV_ITEMS = [
   {
     href: "/dashboard",
-    label: "Leads Pipeline",
+    label: "AI Voice Pipeline",
     icon: LayoutDashboard,
+  },
+  {
+    href: "/leads",
+    label: "CRM / Leads",
+    icon: Kanban,
+  },
+  {
+    href: "/proforma",
+    label: "Proforma Invoices",
+    icon: FileSpreadsheet,
+  },
+  {
+    href: "/products",
+    label: "Products",
+    icon: Package,
   },
   {
     href: "/dashboard/team",
@@ -44,7 +62,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Sidebar */}
-      <aside className="w-full md:w-64 md:min-h-screen bg-slate-950 text-slate-200 flex flex-col border-b md:border-b-0 md:border-r border-slate-800 shrink-0">
+      <aside className="w-full md:w-64 md:min-h-screen bg-slate-950 text-slate-200 flex flex-col border-b md:border-b-0 md:border-r border-slate-800 shrink-0 print:hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800/80">
           <Link href="/dashboard" className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
@@ -123,7 +141,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0">
-        <header className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between md:hidden">
+        <header className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between md:hidden print:hidden">
           <span className="text-sm font-semibold text-slate-800">Admin Panel</span>
           <div className="flex items-center gap-3">
             <Link
@@ -143,7 +161,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 print:p-0 print:max-w-none">{children}</main>
       </div>
     </div>
   );

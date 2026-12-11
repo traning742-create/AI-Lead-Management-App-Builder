@@ -33,6 +33,18 @@ export const DEFAULT_QUALIFYING_QUESTIONS = [
 export const DEFAULT_QUALIFICATION_CRITERIA =
   "Mark as QUALIFIED only if the prospect confirms: (1) an active or realistic budget, (2) an implementation timeline under 3 months, and (3) genuine commercial intent. Disqualify students, job seekers, spam, wrong numbers, or prospects with no budget or timeline beyond 3 months.";
 
+export const DEFAULT_SELLER_LEGAL_NAME = "VoiceQualify Technologies Pvt. Ltd.";
+export const DEFAULT_SELLER_GSTIN = "07AAACV1234F1Z5";
+export const DEFAULT_SELLER_ADDRESS =
+  "Level 4, Tower B, Cyber Hub, New Delhi - 110001";
+export const DEFAULT_SELLER_STATE_CODE = "07";
+export const DEFAULT_PAYMENT_TERMS =
+  "100% advance via NEFT / RTGS / UPI prior to order confirmation.";
+export const DEFAULT_DELIVERY_TERMS =
+  "Delivery / Onboarding within 5-7 business days from receipt of payment.";
+export const DEFAULT_BANK_DETAILS =
+  "Bank: HDFC Bank Ltd | A/C Name: VoiceQualify Technologies Pvt. Ltd. | A/C No: 50200012345678 | IFSC: HDFC0000001 | Branch: Connaught Place, New Delhi";
+
 export interface EffectiveSettings {
   id: string;
   brand_name: string;
@@ -53,6 +65,13 @@ export interface EffectiveSettings {
   voice_from_number: string;
   sip_trunk_provider: string;
   lead_form_config: LeadFormConfig;
+  seller_legal_name: string;
+  seller_gstin: string;
+  seller_address: string;
+  seller_state_code: string;
+  default_payment_terms: string;
+  default_delivery_terms: string;
+  default_bank_details: string;
 }
 
 export async function getEffectiveSettings(): Promise<EffectiveSettings> {
@@ -118,6 +137,13 @@ export async function getEffectiveSettings(): Promise<EffectiveSettings> {
       voice_from_number: row.voice_from_number || process.env.VOICE_FROM_NUMBER || "+918040000000",
       sip_trunk_provider: row.sip_trunk_provider || process.env.SIP_TRUNK_PROVIDER || "exotel",
       lead_form_config: normalizeLeadFormConfig(row.lead_form_config),
+      seller_legal_name: row.seller_legal_name || DEFAULT_SELLER_LEGAL_NAME,
+      seller_gstin: row.seller_gstin || DEFAULT_SELLER_GSTIN,
+      seller_address: row.seller_address || DEFAULT_SELLER_ADDRESS,
+      seller_state_code: row.seller_state_code || DEFAULT_SELLER_STATE_CODE,
+      default_payment_terms: row.default_payment_terms || DEFAULT_PAYMENT_TERMS,
+      default_delivery_terms: row.default_delivery_terms || DEFAULT_DELIVERY_TERMS,
+      default_bank_details: row.default_bank_details || DEFAULT_BANK_DETAILS,
     };
   } catch (err) {
     console.error("[getEffectiveSettings] Database unreachable, falling back to defaults:", err);
@@ -142,6 +168,13 @@ export async function getEffectiveSettings(): Promise<EffectiveSettings> {
       voice_from_number: process.env.VOICE_FROM_NUMBER || "+918040000000",
       sip_trunk_provider: process.env.SIP_TRUNK_PROVIDER || "exotel",
       lead_form_config: DEFAULT_LEAD_FORM_CONFIG,
+      seller_legal_name: DEFAULT_SELLER_LEGAL_NAME,
+      seller_gstin: DEFAULT_SELLER_GSTIN,
+      seller_address: DEFAULT_SELLER_ADDRESS,
+      seller_state_code: DEFAULT_SELLER_STATE_CODE,
+      default_payment_terms: DEFAULT_PAYMENT_TERMS,
+      default_delivery_terms: DEFAULT_DELIVERY_TERMS,
+      default_bank_details: DEFAULT_BANK_DETAILS,
     };
   }
 }

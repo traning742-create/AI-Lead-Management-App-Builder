@@ -44,6 +44,9 @@ const STATUS_BADGE: Record<LeadStatusType, string> = {
   QUALIFIED: "bg-emerald-100 text-emerald-700",
   DISQUALIFIED: "bg-rose-100 text-rose-700",
   CONTACTED: "bg-violet-100 text-violet-700",
+  PROPOSAL_SENT: "bg-amber-100 text-amber-800",
+  WON: "bg-green-100 text-green-800",
+  LOST: "bg-rose-100 text-rose-700",
 };
 
 interface ExtendedMetricsDTO extends DashboardMetricsDTO {
